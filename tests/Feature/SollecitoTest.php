@@ -199,6 +199,41 @@ class SollecitoTest extends TestCase
         }
     }
 
+    public function test_pec_xml_attachment_is_accepted_and_stored_with_original_content(): void
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?><postacert><dati><identificativo>test</identificativo></dati></postacert>';
+        $this->send(['files' => [[
+            'actionStatus' => 'create',
+            'path' => UploadedFile::fake()->createWithContent('daticert.xml', $xml)->mimeType('application/xml'),
+        ]]])->assertOk();
+
+        $paths = Storage::disk('uploads')->files('tickets/3235');
+        $this->assertCount(1, $paths);
+        $this->assertStringEndsWith('___daticert.xml', $paths[0]);
+        $this->assertSame($xml, Storage::disk('uploads')->get($paths[0]));
+    }
+
+    public function test_xml_extension_does_not_allow_non_xml_content(): void
+    {
+        $this->send(['files' => [[
+            'actionStatus' => 'create',
+            'path' => UploadedFile::fake()->createWithContent('daticert.xml', '<html>not XML</html>')->mimeType('text/html'),
+        ]]])->assertUnprocessable()->assertJsonValidationErrors('files.0.path');
+        $this->assertUnchanged();
+    }
+
+    public function test_shared_upload_service_accepts_xml_and_preserves_its_extension(): void
+    {
+        $xml = '<?xml version="1.0"?><postacert/>';
+        $file = UploadedFile::fake()->createWithContent('daticert.XML', $xml)->mimeType('text/xml');
+        $path = app(UploadService::class)->uploadFile([
+            'file' => $file, 'uploadPath' => 'tickets/3235',
+        ]);
+
+        $this->assertStringEndsWith('___daticert.xml', $path);
+        $this->assertSame($xml, Storage::disk('uploads')->get(substr($path, 8)));
+    }
+
     public function test_same_named_attachments_do_not_overwrite_each_other_or_old_files(): void
     {
         Storage::disk('uploads')->put('tickets/3235/existing.pdf', 'old');

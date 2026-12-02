@@ -29,13 +29,21 @@ class SollecitoRequest extends FormRequest
                     // These uploads are publicly served; do not store executable or active web content.
                     $allowed = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods',
                         'txt', 'csv', 'rtf', 'jpg', 'jpeg', 'png', 'gif', 'tif', 'tiff', 'bmp',
-                        'webp', 'zip', '7z', 'rar', 'p7m', 'eml', 'msg'];
+                        'webp', 'zip', '7z', 'rar', 'p7m', 'eml', 'msg', 'xml'];
                     if (! $file instanceof UploadedFile) {
                         $fail('Invalid attachment.');
 
                         return;
                     }
                     $extension = strtolower($file->getClientOriginalExtension());
+                    // XML attachments must have a real XML MIME type, not HTML or executable content.
+                    if ($extension === 'xml') {
+                        if (! in_array($file->getMimeType(), ['application/xml', 'text/xml'], true)) {
+                            $fail('Unsupported attachment format.');
+                        }
+
+                        return;
+                    }
                     $storedExtension = in_array($extension, ['p7m', 'eml', 'msg'], true)
                         ? $extension : strtolower($file->guessExtension() ?? '');
                     if (! in_array($extension, $allowed, true) || ! in_array($storedExtension, $allowed, true)) {

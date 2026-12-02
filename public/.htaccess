@@ -19,3 +19,14 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Serve uploaded XML as a static download, not as active browser content.
+<If "%{REQUEST_URI} =~ m#/(uploads|storage)/.*[.]xml$#i">
+    SetHandler default-handler
+    ForceType application/octet-stream
+    <IfModule mod_headers.c>
+        Header always set Content-Disposition "attachment"
+        Header always set X-Content-Type-Options "nosniff"
+        Header always set Content-Security-Policy "sandbox; default-src 'none'"
+    </IfModule>
+</If>

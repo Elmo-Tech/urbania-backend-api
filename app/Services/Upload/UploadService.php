@@ -4,6 +4,7 @@ namespace App\Services\Upload;
 
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 class UploadService
@@ -63,6 +64,15 @@ class UploadService
     private function resolveFileExtension(UploadedFile $file): ?string
     {
         $extension = $file->getClientOriginalExtension();
+
+        // XML is served as a download; never trust the client extension alone.
+        if (strtolower($extension) === 'xml') {
+            if (! in_array($file->getMimeType(), ['application/xml', 'text/xml'], true)) {
+                throw ValidationException::withMessages(['files' => 'Unsupported attachment format.']);
+            }
+
+            return 'xml';
+        }
 
         // Preserve these formats even when MIME detection reports generic binary data.
         if (in_array(strtolower($extension), ['p7m', 'eml', 'msg'], true)) {
